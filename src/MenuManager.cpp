@@ -1,4 +1,6 @@
 #include "MenuManager.h"
+#include "FrameClock.h"
+#include "lcdui/CanvasImpl.h"
 #include "rms/RecordStoreException.h"
 #include "rms/RecordStoreNotOpenException.h"
 #include "rms/RecordStore.h"
@@ -11,6 +13,13 @@
 #include "SettingsStringRender.h"
 #include "utils/Time.h"
 
+#ifdef __EMSCRIPTEN__
+namespace {
+constexpr int frameRateSlot = 13;  // Unused byte in the original 19-byte settings record.
+constexpr int defaultFrameRateOption = 1;
+constexpr int frameRates[] = {30, 60, 120, 0};
+}
+#endif
 
 MenuManager::MenuManager(Micro* var1)
 {
@@ -210,6 +219,16 @@ void MenuManager::initPart(int var1)
         bikeSpriteSetting = new SettingsStringRender("Bike sprite", isDisabledBikeSprite, this, field_374, true, micro, gameMenuOptions, false);
         inputSetting = new SettingsStringRender("Input", field_367, this, field_375, false, micro, gameMenuOptions, false);
         lookAheadSetting = new SettingsStringRender("Look ahead", isDisableLookAhead, this, field_374, true, micro, gameMenuOptions, false);
+#ifdef __EMSCRIPTEN__
+        {
+            int option = method_217(frameRateSlot, defaultFrameRateOption);
+            if (option < 0 || option >= static_cast<int>(std::size(frameRates))) {
+                option = defaultFrameRateOption;
+            }
+            frameRateSetting = new SettingsStringRender("Frame rate", option, this,
+                {"30 FPS", "60 FPS", "120 FPS", "Display"}, false, micro, gameMenuOptions, false);
+        }
+#endif
         clearHighscoreSetting = new TimerOrMotoPartOrMenuElem("Clear highscore", gameMenuConfirmClear, this);
         return;
     case 6:
@@ -219,6 +238,9 @@ void MenuManager::initPart(int var1)
         gameMenuOptions->addMenuElement(bikeSpriteSetting);
         gameMenuOptions->addMenuElement(inputSetting);
         gameMenuOptions->addMenuElement(lookAheadSetting);
+#ifdef __EMSCRIPTEN__
+        gameMenuOptions->addMenuElement(frameRateSetting);
+#endif
         gameMenuOptions->addMenuElement(clearHighscoreSetting);
         gameMenuOptions->addMenuElement(settingStringBack);
         field_315 = new SettingsStringRender("No", 0, this, std::vector<std::string>(), false, micro, gameMenuMain, true);
@@ -516,54 +538,27 @@ void MenuManager::method_201(int var1)
 
     int64_t currentTimeMillis = Time::currentTimeMillis();
     micro->gameCanvas->isDrawingTime = false;
-    int64_t var6 = 0L;
-    int8_t var8 = 50;
-    micro->gamePhysics->method_53();
+    micro->gamePhysics->captureRenderPose();
     micro->gameToMenu();
+    FrameClock clock(50.0);
 
     while (Micro::isInGameMenu && Micro::field_249 && currentGameMenu != nullptr) {
-        int64_t var20;
-        if (micro->gamePhysics->isGenerateInputAI) {
-            int var9;
-            if ((var9 = micro->gamePhysics->updatePhysics()) != 0 && var9 != 4) {
-                micro->gamePhysics->resetSmth(true);
+        const GameFrame frame = clock.next(frameRate());
+        micro->gameCanvas->getCanvasImpl()->processEvents();
+        if (!Micro::isInGameMenu || currentGameMenu == nullptr) break;
+        for (int tick = 0; tick < frame.ticks; ++tick) {
+            currentGameMenu->advanceCursorAnimation();
+            if (micro->gamePhysics->isGenerateInputAI) {
+                int status = micro->gamePhysics->updatePhysics();
+                if (status != 0 && status != 4) {
+                    micro->gamePhysics->resetSmth(true);
+                }
+                micro->gamePhysics->captureRenderPose();
             }
-
-            micro->gamePhysics->method_53();
-            repaint();
-            if ((var20 = Time::currentTimeMillis()) - var6 < (int64_t)var8) {
-                // try {
-                //     synchronized (field_359) {
-                //         field_359.wait((int64_t) var8 - (var20 - var6) < 1L ? 1L : (int64_t) var8 - (var20 - var6));
-                //     }
-                // } catch (InterruptedException var16) {
-                // }
-                Time::sleep((int64_t)var8 - (var20 - var6) < 1L ? 1L : (int64_t)var8 - (var20 - var6));
-
-                var6 = Time::currentTimeMillis();
-            } else {
-                var6 = var20;
-            }
-        } else {
-            var8 = 50;
-            if ((var20 = Time::currentTimeMillis()) - var6 < (int64_t)var8) {
-                // try {
-                //     Object var21;
-                //     synchronized (var21 = new Object()) {
-                //         var21.wait((int64_t) var8 - (var20 - var6) < 1L ? 1L : (int64_t) var8 - (var20 - var6));
-                //     }
-                // } catch (InterruptedException var14) {
-                // }
-                Time::sleep((int64_t)var8 - (var20 - var6) < 1L ? 1L : (int64_t)var8 - (var20 - var6));
-
-                var6 = Time::currentTimeMillis();
-            } else {
-                var6 = var20;
-            }
-
-            if (Micro::isInGameMenu) {
-                repaint();
-            }
+        }
+        if (frame.draw) {
+            micro->gameCanvas->renderFraction = micro->gamePhysics->isGenerateInputAI ? frame.fraction : 1.0;
+            micro->gameCanvas->drawFrame();
         }
     }
 
@@ -757,6 +752,9 @@ void MenuManager::method_208()
     setValue(1, (int8_t)shadowsSetting->getCurrentOptionPos());
     setValue(2, (int8_t)driverSpriteSetting->getCurrentOptionPos());
     setValue(3, (int8_t)bikeSpriteSetting->getCurrentOptionPos());
+#ifdef __EMSCRIPTEN__
+    setValue(frameRateSlot, frameRateSetting->getCurrentOptionPos());
+#endif
     setValue(14, (int8_t)inputSetting->getCurrentOptionPos());
     setValue(4, (int8_t)lookAheadSetting->getCurrentOptionPos());
     setValue(5, (int8_t)settingsStringLeague->getMaxAvailableOptionPos());
@@ -815,6 +813,14 @@ void MenuManager::processMenu(IGameMenuElement* menuElement)
         } else {
             showAlert("GDTR", "Complete more tracks to unlock this track/league combo.", nullptr);
         }
+#ifdef __EMSCRIPTEN__
+    } else if (menuElement == frameRateSetting) {
+        if (frameRateSetting->method_114()) {
+            auto* choices = frameRateSetting->getGameMenu();
+            method_1(choices, false);
+            choices->method_83(frameRateSetting->getCurrentOptionPos());
+        }
+#endif
     } else if (menuElement == perspectiveSetting) {
         micro->gamePhysics->method_26(perspectiveSetting->getCurrentOptionPos() == 0);
         LevelLoader::isEnabledPerspective = perspectiveSetting->getCurrentOptionPos() == 0;
@@ -966,6 +972,15 @@ void MenuManager::processMenu(IGameMenuElement* menuElement)
     }
 }
 
+int MenuManager::frameRate() const
+{
+#ifdef __EMSCRIPTEN__
+    return frameRates[frameRateSetting->getCurrentOptionPos()];
+#else
+    return 0;
+#endif
+}
+
 int MenuManager::method_210()
 {
     int var1 = 0;
@@ -1082,6 +1097,9 @@ void MenuManager::setValue(int pos, int8_t value)
 
 void MenuManager::exit()
 {
+#ifdef __EMSCRIPTEN__
+    frameRateSetting->setCurentOptionPos(defaultFrameRateOption);
+#endif
     perspectiveSetting->setCurentOptionPos(0);
     shadowsSetting->setCurentOptionPos(0);
     driverSpriteSetting->setCurentOptionPos(0);

@@ -46,6 +46,7 @@ Image::Image(const std::string& embeddedPath)
 
 Image::~Image()
 {
+    if (texture) SDL_DestroyTexture(texture);
     SDL_FreeSurface(this->surface);
 }
 
@@ -59,7 +60,13 @@ int Image::getHeight() const
     return this->surface->h;
 }
 
-SDL_Surface* Image::getSurface() const
+SDL_Texture* Image::getTexture(SDL_Renderer* renderer)
 {
-    return this->surface;
+    if (textureRenderer != renderer) {
+        if (texture) SDL_DestroyTexture(texture);
+        texture = SDL_CreateTextureFromSurface(renderer, surface);
+        if (!texture) throw std::runtime_error(SDL_GetError());
+        textureRenderer = renderer;
+    }
+    return texture;
 }

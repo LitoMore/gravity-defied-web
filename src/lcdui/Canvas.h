@@ -34,6 +34,7 @@ public:
     int getHeight() override;
     void setWindowTitle(const std::string& title);
     CanvasImpl* getCanvasImpl();
+    void drawFrame();
     void repaint();
     void serviceRepaints();
     int getGameAction(int keyCode);

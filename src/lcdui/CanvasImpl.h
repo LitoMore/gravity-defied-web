@@ -14,6 +14,9 @@ private:
 
     SDL_Window* window;
     SDL_Renderer* renderer;
+#ifdef __EMSCRIPTEN__
+    double pixelRatio;
+#endif
 
     const int width = 640;
     const int height = 480;

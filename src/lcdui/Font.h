@@ -29,13 +29,16 @@ public:
 
     int getBaselinePosition() const;
     int getHeight() const;
-    TTF_Font* getTtfFont() const;
+    TTF_Font* getTtfFont(float scale = 1.0f);
     int charWidth(char c);
     int stringWidth(const std::string& s);
     int substringWidth(const std::string& string, int offset, int len);
 
 private:
-    static inline SDL_RWops* ttfRwOps = nullptr;
+    TTF_Font* openFont(int size) const;
+    FontStyle style;
+    TTF_Font* scaledFont = nullptr;
+    int scaledSize = 0;
     TTF_Font* ttfFont;
     int height;
 

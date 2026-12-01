@@ -5,8 +5,9 @@
 #include <SDL2/SDL_ttf.h>
 #include <stdexcept>
 #include <iostream>
+
 #ifdef __EMSCRIPTEN__
-#include <emscripten.h>
+#include <emscripten/html5.h>
 #endif
 
 #include "Canvas.h"
@@ -16,13 +17,13 @@ CanvasImpl::CanvasImpl(Canvas* canvas)
     this->canvas = canvas;
 
 #ifdef __EMSCRIPTEN__
-    // Yield explicitly after presenting, including during the loading screens.
+    // The frame scheduler yields to RAF. Loading screens yield in Canvas::repaint.
     SDL_SetHint(SDL_HINT_EMSCRIPTEN_ASYNCIFY, "0");
-#endif
-
-#ifdef __EMSCRIPTEN__
+    SDL_SetHint(SDL_HINT_RENDER_LINE_METHOD, "3"); // Rasterize track segments at the output resolution.
+    const auto windowFlags = SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE;
     const auto initFlags = SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_EVENTS;
 #else
+    const auto windowFlags = SDL_WINDOW_SHOWN;
     const auto initFlags = SDL_INIT_EVERYTHING;
 #endif
     if (SDL_Init(initFlags) != 0) {
@@ -37,12 +38,17 @@ CanvasImpl::CanvasImpl(Canvas* canvas)
         throw std::runtime_error(TTF_GetError());
     }
 
+#ifdef __EMSCRIPTEN__
+    // Cover subpixel track edges on displays smaller than the logical viewport.
+    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
+    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 4);
+#endif
     window = SDL_CreateWindow(
         0,
         SDL_WINDOWPOS_UNDEFINED,
         SDL_WINDOWPOS_UNDEFINED,
         width, height,
-        SDL_WINDOW_SHOWN);
+        windowFlags);
 
     if (!window) {
         throw std::runtime_error(SDL_GetError());
@@ -55,6 +61,13 @@ CanvasImpl::CanvasImpl(Canvas* canvas)
         throw std::runtime_error(SDL_GetError());
     }
 
+#ifdef __EMSCRIPTEN__
+    pixelRatio = emscripten_get_device_pixel_ratio();
+    // CSS and the device pixel ratio determine the drawable size; the game uses 640 x 480.
+    if (SDL_RenderSetLogicalSize(renderer, width, height) != 0) {
+        throw std::runtime_error(SDL_GetError());
+    }
+#endif
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     SDL_RenderClear(renderer);
 }
@@ -71,9 +84,6 @@ CanvasImpl::~CanvasImpl()
 void CanvasImpl::repaint()
 {
     SDL_RenderPresent(renderer);
-#ifdef __EMSCRIPTEN__
-    emscripten_sleep(0);
-#endif
 }
 
 int CanvasImpl::getWidth()
@@ -93,6 +103,17 @@ SDL_Renderer* CanvasImpl::getRenderer()
 
 void CanvasImpl::processEvents()
 {
+#ifdef __EMSCRIPTEN__
+    // A screen change can leave the CSS viewport unchanged and send no resize event.
+    const double ratio = emscripten_get_device_pixel_ratio();
+    if (ratio != pixelRatio) {
+        pixelRatio = ratio;
+        int cssWidth, cssHeight;
+        SDL_GetWindowSize(window, &cssWidth, &cssHeight);
+        SDL_SetWindowSize(window, cssWidth, cssHeight);
+        SDL_RenderSetLogicalSize(renderer, width, height);
+    }
+#endif
     SDL_Event e;
 
     while (SDL_PollEvent(&e) != 0) {

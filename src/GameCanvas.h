@@ -122,6 +122,7 @@ public:
     std::unique_ptr<Image> helmetImage;
     int helmetSpriteWidth;
     int helmetSpriteHeight;
+    double renderFraction = 1.0;
     bool isDrawingTime = true;
     inline static const int spriteOffsetX[18] = { 0, 0, 15, 15, 15, 0, 6, 12, 18, 18, 25, 25, 25, 37, 37, 37, 15, 32 };
     inline static const int spriteOffsetY[18] = { 10, 25, 16, 20, 10, 0, 0, 0, 8, 0, 0, 6, 12, 0, 6, 12, 29, 18 };

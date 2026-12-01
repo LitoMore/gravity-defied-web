@@ -1,31 +1,32 @@
 #include "Font.h"
 
+#include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 CMRC_DECLARE(assets);
 
 Font::Font(FontStyle style, FontSize pointSize)
 {
-    if (!ttfRwOps) {
-        cmrc::embedded_filesystem internalFs = cmrc::assets::get_filesystem();
-        cmrc::file fileData = internalFs.open("FontSansSerif.ttf");
-        SDL_RWops* raw = SDL_RWFromConstMem(fileData.begin(), fileData.size());
-        if (!raw) {
-            throw std::runtime_error(SDL_GetError());
-        }
+    this->style = style;
+    height = getRealFontSize(pointSize);
+    ttfFont = openFont(height);
+}
 
-        ttfRwOps = raw;
-    }
-
-    int realSize = getRealFontSize(pointSize);
-    TTF_Font* font = TTF_OpenFontRW(ttfRwOps, SDL_TRUE, realSize);
-    TTF_SetFontStyle(font, style);
-    this->ttfFont = font;
-    this->height = realSize;
+TTF_Font* Font::openFont(int size) const
+{
+    auto file = cmrc::assets::get_filesystem().open("FontSansSerif.ttf");
+    SDL_RWops* stream = SDL_RWFromConstMem(file.begin(), file.size());
+    if (!stream) throw std::runtime_error(SDL_GetError());
+    TTF_Font* face = TTF_OpenFontRW(stream, SDL_TRUE, size);
+    if (!face) throw std::runtime_error(TTF_GetError());
+    TTF_SetFontStyle(face, style);
+    return face;
 }
 
 Font::~Font()
 {
+    if (scaledFont) TTF_CloseFont(scaledFont);
     TTF_CloseFont(ttfFont);
 }
 
@@ -39,9 +40,17 @@ int Font::getHeight() const
     return height;
 }
 
-TTF_Font* Font::getTtfFont() const
+TTF_Font* Font::getTtfFont(float scale)
 {
-    return ttfFont;
+    const int size = std::max(1, static_cast<int>(std::lround(height * scale)));
+    if (size == height) return ttfFont;
+    if (size != scaledSize) {
+        TTF_Font* face = openFont(size);
+        if (scaledFont) TTF_CloseFont(scaledFont);
+        scaledFont = face;
+        scaledSize = size;
+    }
+    return scaledFont;
 }
 
 int Font::charWidth(char c)

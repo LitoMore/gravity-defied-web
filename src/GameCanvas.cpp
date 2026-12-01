@@ -272,14 +272,13 @@ void GameCanvas::method_151()
     field_226 += 655;
     int var0 = 32768 + ((MathF16::sinF16(field_226) < 0 ? -MathF16::sinF16(field_226) : MathF16::sinF16(field_226)) >> 1);
     flagAnimationTime += (int)(6553L * (int64_t)var0 >> 16);
+    if (flagAnimationTime > 229376) {
+        flagAnimationTime = 0;
+    }
 }
 
 void GameCanvas::renderStartFlag(int x, int y)
 {
-    if (flagAnimationTime > 229376) {
-        flagAnimationTime = 0;
-    }
-
     setColor(0, 0, 0);
     drawLine(x, y, x, y + 32);
     drawSprite(graphics, startFlagAnimationTimeToSpriteNo[flagAnimationTime >> 16], addDx(x), addDy(y) - 32);
@@ -287,10 +286,6 @@ void GameCanvas::renderStartFlag(int x, int y)
 
 void GameCanvas::renderFinishFlag(int x, int y)
 {
-    if (flagAnimationTime > 229376) {
-        flagAnimationTime = 0;
-    }
-
     setColor(0, 0, 0);
     drawLine(x, y, x, y + 32);
     drawSprite(graphics, finishFlagAnumationTimeToSpriteNo[flagAnimationTime >> 16], addDx(x), addDy(y) - 32);
@@ -412,7 +407,7 @@ void GameCanvas::drawGame(Graphics* g)
                 updateSizeAndRepaint();
             }
 
-            gamePhysics->setMotoComponents();
+            gamePhysics->interpolateRenderPose(renderFraction);
             setViewPosition(-gamePhysics->getCamPosX() + field_178 + width / 2, gamePhysics->getCamPosY() + field_179 + height2 / 2);
             gamePhysics->renderGame(this);
             if (isDrawingTime) {

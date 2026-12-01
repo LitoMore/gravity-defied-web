@@ -17,6 +17,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Test game frame timing
+        run: |
+          c++ -std=c++17 src/tests/test_frame_clock.cpp -o "$RUNNER_TEMP/test-frame-clock"
+          "$RUNNER_TEMP/test-frame-clock"
       - name: Test browser controls
         run: node --test tests/web-input.test.cjs
       - name: Install Emscripten

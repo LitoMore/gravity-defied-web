@@ -311,6 +311,11 @@ void GameMenu::processGameActionUpd(int var1)
     }
 }
 
+void GameMenu::advanceCursorAnimation()
+{
+    field_110 = (field_110 + 1) % 31;
+}
+
 void GameMenu::render_76(Graphics* graphics)
 {
     int var2;
@@ -361,10 +366,6 @@ void GameMenu::render_76(Graphics* graphics)
                 graphics->setClip(var5, var6, micro->gameCanvas->helmetSpriteWidth, micro->gameCanvas->helmetSpriteHeight);
                 graphics->drawImage(micro->gameCanvas->helmetImage.get(), var5 - micro->gameCanvas->helmetSpriteWidth * (field_110 % 6), var6 - micro->gameCanvas->helmetSpriteHeight * (field_110 / 6), 20);
                 graphics->setClip(0, 0, canvasWidth, canvasHeight);
-                ++field_110;
-                if (field_110 > 30) {
-                    field_110 = 0;
-                }
             }
 
             if (var4->isNotTextRender()) {

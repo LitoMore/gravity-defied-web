@@ -1,4 +1,7 @@
 #include "Canvas.h"
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 #include <stdexcept>
 #include <algorithm>
@@ -43,13 +46,20 @@ CanvasImpl* Canvas::getCanvasImpl()
     return impl.get();
 }
 
+void Canvas::drawFrame()
+{
+    paint(graphics.get());
+    impl->repaint();
+}
+
 void Canvas::repaint()
 {
-    // IMPROVE two lines below is a hack to make the game work in one thread
-    paint(graphics.get());
+    drawFrame();
     impl->processEvents();
-
-    impl->repaint();
+#ifdef __EMSCRIPTEN__
+    // Immediate repaints (loading screens, crash messages) must yield as well.
+    emscripten_sleep(0);
+#endif
 }
 
 void Canvas::serviceRepaints()

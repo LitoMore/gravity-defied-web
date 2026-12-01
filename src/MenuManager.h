@@ -51,6 +51,9 @@ private:
     SettingsStringRender* shadowsSetting;
     SettingsStringRender* driverSpriteSetting;
     SettingsStringRender* bikeSpriteSetting;
+#ifdef __EMSCRIPTEN__
+    SettingsStringRender* frameRateSetting = nullptr;
+#endif
     SettingsStringRender* inputSetting;
     SettingsStringRender* lookAheadSetting;
     TimerOrMotoPartOrMenuElem* clearHighscoreSetting;
@@ -137,6 +140,7 @@ public:
 
     MenuManager(Micro* var1);
     void initPart(int var1);
+    int frameRate() const;
     int getCurrentLevel();
     int getCurrentTrack();
     bool method_196();

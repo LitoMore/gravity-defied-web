@@ -1,5 +1,6 @@
 #include "Micro.h"
 
+#include "FrameClock.h"
 #include "GameCanvas.h"
 #include "GamePhysics.h"
 #include "MenuManager.h"
@@ -125,6 +126,7 @@ void Micro::init()
 void Micro::restart(bool var1)
 {
     gamePhysics->resetSmth(true);
+    field_248 = false;
     timeMs = 0;
     gameTimeMs = 0;
     field_246 = 0;
@@ -176,182 +178,106 @@ void Micro::run()
     gameCanvas->setCommandListener(gameCanvas);
     restart(false);
     menuManager->method_201(0);
-    if (menuManager->method_196()) {
-        restart(true);
-    }
+    if (menuManager->method_196()) restart(true);
 
-    int64_t var3 = 0L;
-
+    FrameClock clock;
     while (field_249) {
-        int var5;
+        if (isInGameMenu) {
+            menuManager->method_201(1);
+            if (!field_249) break;
+            if (menuManager->method_196()) restart(true);
+            clock = FrameClock();
+        }
         if (gamePhysics->method_21() != menuManager->method_210()) {
-            var5 = gameCanvas->loadSprites(menuManager->method_210());
-            gamePhysics->method_22(var5);
-            menuManager->method_211(var5);
+            int sprites = gameCanvas->loadSprites(menuManager->method_210());
+            gamePhysics->method_22(sprites);
+            menuManager->method_211(sprites);
         }
 
-        bool var10000;
-        try {
-            if (isInGameMenu) {
-                menuManager->method_201(1);
-                if (menuManager->method_196()) {
-                    restart(true);
-                }
+        const GameFrame frame = clock.next(menuManager->frameRate());
+        gameCanvas->getCanvasImpl()->processEvents();
+        if (isInGameMenu) continue;
+        for (int tick = 0; tick < frame.ticks; ++tick) {
+            if (!advanceRaceTick()) {
+                // A restart or results menu can consume seconds of wall time.
+                clock = FrameClock();
+                break;
             }
-
-            for (int i = numPhysicsLoops; i > 0; --i) {
-                if (field_248) {
-                    gameTimeMs += 20L;
-                }
-
-                if (timeMs == 0L) {
-                    timeMs = Time::currentTimeMillis();
-                }
-
-                if ((var5 = gamePhysics->updatePhysics()) == 3 && field_246 == 0L) {
-                    field_246 = Time::currentTimeMillis() + 3000L;
-                    gameCanvas->scheduleGameTimerTask("Crashed", 3000);
-                    gameCanvas->repaint();
-                    gameCanvas->serviceRepaints();
-                }
-
-                if (field_246 != 0L && field_246 < Time::currentTimeMillis()) {
-                    restart(true);
-                }
-
-                if (var5 == 5) {
-                    gameCanvas->scheduleGameTimerTask("Crashed", 3000);
-                    gameCanvas->repaint();
-                    gameCanvas->serviceRepaints();
-
-                    // try {
-                    //     long var7 = 1000L;
-                    //     if (this.field_246 > 0L) {
-                    //         var7 = Math.min(this.field_246 - System.currentTimeMillis(), 1000L);
-                    //     }
-
-                    //     if (var7 > 0L) {
-                    //         Thread.sleep(var7);
-                    //     }
-                    // } catch (InterruptedException var12) {
-                    // }
-                    int64_t var7 = 1000L;
-                    if (field_246 > 0L) {
-                        var7 = std::min(field_246 - Time::currentTimeMillis(), static_cast<int64_t>(1000));
-                    }
-
-                    if (var7 > 0L) {
-                        Time::sleep(var7);
-                    }
-
-                    restart(true);
-                } else if (var5 == 4) {
-                    timeMs = 0L;
-                    gameTimeMs = 0L;
-                } else if (var5 == 1 || var5 == 2) {
-                    if (var5 == 2) {
-                        gameTimeMs -= 10L;
-                    }
-
-                    goalLoop();
-                    menuManager->method_215(gameTimeMs / 10L);
-                    menuManager->method_201(2);
-                    if (menuManager->method_196()) {
-                        restart(true);
-                    }
-
-                    if (!field_249) {
-                        break;
-                    }
-                }
-
-                field_248 = var5 != 4;
-            }
-
-            var10000 = field_249;
-        } catch (std::exception& var15) {
-            continue;
+            gamePhysics->captureRenderPose();
         }
-
-        if (!var10000) {
-            break;
-        }
-
-        try {
-            gamePhysics->method_53();
-            int64_t var1;
-            if ((var1 = Time::currentTimeMillis()) - var3 < 30L) {
-                // try {
-                //     synchronized (this) {
-                //         wait(Math.max(30L - (var1 - var3), 1L));
-                //     }
-                // } catch (InterruptedException var11) {
-                // }
-                Time::sleep(std::max(30LL - (var1 - var3), 1LL));
-
-                var3 = Time::currentTimeMillis();
-            } else {
-                var3 = var1;
-            }
-
-            gameCanvas->repaint();
-        } catch (std::exception& var14) {
+        if (frame.draw && field_249 && !isInGameMenu) {
+            gameCanvas->renderFraction = frame.fraction;
+            gameCanvas->drawFrame();
         }
     }
-
     destroyApp(true);
+}
+
+bool Micro::advanceRaceTick()
+{
+    for (int i = 0; i < numPhysicsLoops; ++i) {
+        if (field_248) gameTimeMs += 20;
+        if (timeMs == 0) timeMs = Time::currentTimeMillis();
+
+        const int status = gamePhysics->updatePhysics();
+        if (status == 3 && field_246 == 0) {
+            field_246 = Time::currentTimeMillis() + 3000;
+            gameCanvas->scheduleGameTimerTask("Crashed", 3000);
+        }
+        if (field_246 != 0 && field_246 < Time::currentTimeMillis()) {
+            restart(true);
+            return false;
+        }
+        if (status == 5) {
+            gamePhysics->captureRenderPose();
+            gameCanvas->renderFraction = 1.0;
+            gameCanvas->scheduleGameTimerTask("Crashed", 3000);
+            gameCanvas->repaint();
+            int64_t delay = 1000;
+            if (field_246 > 0) delay = std::min(delay, field_246 - Time::currentTimeMillis());
+            if (delay > 0) Time::sleep(delay);
+            restart(true);
+            return false;
+        }
+        if (status == 4) {
+            timeMs = 0;
+            gameTimeMs = 0;
+        } else if (status == 1 || status == 2) {
+            if (status == 2) gameTimeMs -= 10;
+            gamePhysics->captureRenderPose();
+            goalLoop();
+            menuManager->method_215(gameTimeMs / 10);
+            menuManager->method_201(2);
+            if (menuManager->method_196()) restart(true);
+            return false;
+        }
+        field_248 = status != 4;
+    }
+    return true;
 }
 
 void Micro::goalLoop()
 {
-    int64_t var4 = 0L;
-    if (!gamePhysics->field_69) {
-        gameCanvas->scheduleGameTimerTask("Wheelie!", 1000);
-    } else {
-        gameCanvas->scheduleGameTimerTask("Finished", 1000);
-    }
-
-    for (int64_t timeMs = Time::currentTimeMillis() + 1000L; timeMs > Time::currentTimeMillis(); gameCanvas->repaint()) {
-        if (isInGameMenu) {
-            gameCanvas->repaint();
-            return;
-        }
-
-        for (int i = numPhysicsLoops; i > 0; --i) {
-            if (gamePhysics->updatePhysics() == 5) {
-                // try {
-                //     long deltaTime;
-                //     if ((deltaTime = timeMs - System.currentTimeMillis()) > 0L) {
-                //         Thread.sleep(deltaTime);
-                //     }
-
-                //     return;
-                // } catch (InterruptedException var12) {
-                //     return;
-                // }
-                int64_t deltaTime;
-                if ((deltaTime = timeMs - Time::currentTimeMillis()) > 0L) {
-                    Time::sleep(deltaTime);
+    gameCanvas->scheduleGameTimerTask(gamePhysics->field_69 ? "Finished" : "Wheelie!", 1000);
+    const int64_t end = Time::currentTimeMillis() + 1000;
+    FrameClock clock;
+    while (Time::currentTimeMillis() < end) {
+        const GameFrame frame = clock.next(menuManager->frameRate());
+        gameCanvas->getCanvasImpl()->processEvents();
+        if (isInGameMenu) return;
+        for (int tick = 0; tick < frame.ticks; ++tick) {
+            for (int i = 0; i < numPhysicsLoops; ++i) {
+                if (gamePhysics->updatePhysics() == 5) {
+                    const int64_t delay = end - Time::currentTimeMillis();
+                    if (delay > 0) Time::sleep(delay);
+                    return;
                 }
-
-                return;
             }
+            gamePhysics->captureRenderPose();
         }
-
-        gamePhysics->method_53();
-        int64_t var2;
-        if ((var2 = Time::currentTimeMillis()) - var4 < 30L) {
-            // try {
-            //     synchronized (this) {
-            //         wait(Math.max(30L - (var2 - var4), 1L));
-            //     }
-            // } catch (InterruptedException var14) {
-            // }
-            Time::sleep(std::max(30LL - (var2 - var4), 1LL));
-
-            var4 = Time::currentTimeMillis();
-        } else {
-            var4 = var2;
+        if (frame.draw) {
+            gameCanvas->renderFraction = frame.fraction;
+            gameCanvas->drawFrame();
         }
     }
 }

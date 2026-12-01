@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <vector>
 #include <memory>
 #include "TimerOrMotoPartOrMenuElem.h"
@@ -25,12 +26,18 @@ private:
     const int field_38 = 3276;
     int field_39 = 0;
     bool field_42 = false;
-    /**
-     * 1 - forward wheel
-     * 2 - back wheel
-     * 3 - handlebar
-     */
-    std::vector<std::unique_ptr<TimerOrMotoPartOrMenuElem>> motoComponents = std::vector<std::unique_ptr<TimerOrMotoPartOrMenuElem>>(6);
+    struct PartPose {
+        int xF16 = 0;
+        int yF16 = 0;
+        int angleF16 = 0;
+    };
+    struct RenderPose {
+        std::array<PartPose, 6> parts;
+        int cameraShiftX = 0;
+        int cameraShiftY = 0;
+        int lean = 32768;
+    };
+    RenderPose previousPose, currentPose, renderPose;
     int field_44;
     bool isInputAcceleration;
     bool isInputBreak;
@@ -42,8 +49,6 @@ private:
     bool isInputRight;
     bool field_68;
     bool isEnableLookAhead;
-    int camShiftX;
-    int camShiftY;
     int field_73;
     const std::vector<std::vector<int>> hardcodedArr1 = { { 183500, -52428 }, { 262144, -163840 }, { 406323, -65536 }, { 445644, -39321 }, { 235929, 39321 }, { 16384, -144179 }, { 13107, -78643 }, { 288358, 81920 } };
     const std::vector<std::vector<int>> hardcodedArr2 = { { 190054, -111411 }, { 308019, -235929 }, { 334233, -114688 }, { 393216, -58982 }, { 262144, 98304 }, { 65536, -124518 }, { 13107, -78643 }, { 288358, 81920 } };
@@ -121,7 +126,7 @@ public:
     int getCamPosX();
     int getCamPosY();
     int method_52();
-    void method_53();
-    void setMotoComponents();
+    void captureRenderPose(bool snap = false);
+    void interpolateRenderPose(double fraction);
     void renderGame(GameCanvas* gameCanvas);
 };

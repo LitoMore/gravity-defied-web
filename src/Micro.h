@@ -10,6 +10,7 @@ class LevelLoader;
 
 class Micro {
 private:
+    bool advanceRaceTick();
     int64_t goLoadingStep();
     void destroyApp(bool var1);
     std::filesystem::path mrgFilePath;

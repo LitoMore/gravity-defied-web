@@ -17,6 +17,12 @@ on the browser experience and retains the upstream history and credits.
 - Static hosting with no backend; GitHub Actions builds and deploys the website.
 - Native SDL2 builds remain available.
 
+During a race, the browser renders at **60 FPS** by default. In **Options → Frame
+rate**, choose **30 FPS**, **60 FPS**, **120 FPS**, or **Display** to follow the
+screen refresh rate. You can change this from the pause menu. The browser saves
+your choice with the other game settings. All modes use the same fixed physics
+updates and race timing.
+
 ## Controls
 
 | Key | Action |

@@ -7,10 +7,6 @@
 
 GamePhysics::GamePhysics(LevelLoader* levelLoader)
 {
-    for (int var2 = 0; var2 < 6; ++var2) {
-        motoComponents[var2] = std::make_unique<TimerOrMotoPartOrMenuElem>();
-    }
-
     field_44 = 0;
     field_45 = 0;
     field_46 = false;
@@ -26,15 +22,12 @@ GamePhysics::GamePhysics(LevelLoader* levelLoader)
     field_68 = false;
     field_69 = false;
     isEnableLookAhead = true;
-    camShiftX = 0;
-    camShiftY = 0;
     field_73 = 655360;
 
     field_80 = { { 45875 }, { 32768 }, { 52428 } };
     this->levelLoader = levelLoader;
     resetSmth(true);
     isGenerateInputAI = false;
-    method_53();
     field_35 = false;
 }
 
@@ -153,6 +146,7 @@ void GamePhysics::resetSmth(bool unused)
     field_41 = false;
     field_42 = false;
     levelLoader->gameLevel->method_183(field_29[2]->motoComponents[5]->xF16 + 98304 - const175_1_half[0], field_29[1]->motoComponents[5]->xF16 - 98304 + const175_1_half[0]);
+    captureRenderPose(true);
 }
 
 void GamePhysics::method_26(bool var1)
@@ -163,6 +157,8 @@ void GamePhysics::method_26(bool var1)
         for (int var4 = 0; var4 < 6; ++var4) {
             field_29[var3]->motoComponents[var4]->yF16 += var2;
         }
+        previousPose.parts[var3].yF16 += var2;
+        currentPose.parts[var3].yF16 += var2;
     }
 }
 
@@ -836,75 +832,72 @@ void GamePhysics::setMinimalScreenWH(int minWH)
 
 int GamePhysics::getCamPosX()
 {
-    if (isEnableLookAhead) {
-        camShiftX = (int)(((int64_t)motoComponents[0]->field_382 << 32) / 1572864L >> 16) + (int)((int64_t)camShiftX * 57344L >> 16);
-    } else {
-        camShiftX = 0;
-    }
-
-    // camShiftX = clamp(camShiftX, -field_73, field_73);
-    camShiftX = camShiftX < field_73 ? camShiftX : field_73;
-    camShiftX = camShiftX < -field_73 ? -field_73 : camShiftX;
-    return (motoComponents[0]->xF16 + camShiftX) << 2 >> 16;
+    return (renderPose.parts[0].xF16 + renderPose.cameraShiftX) << 2 >> 16;
 }
 
 int GamePhysics::getCamPosY()
 {
-    if (isEnableLookAhead) {
-        camShiftY = (int)(((int64_t)motoComponents[0]->field_383 << 32) / 1572864L >> 16) + (int)((int64_t)camShiftY * 57344L >> 16);
-    } else {
-        camShiftY = 0;
-    }
-
-    camShiftY = camShiftY < field_73 ? camShiftY : field_73;
-    camShiftY = camShiftY < -field_73 ? -field_73 : camShiftY;
-    return (motoComponents[0]->yF16 + camShiftY) << 2 >> 16;
+    return (renderPose.parts[0].yF16 + renderPose.cameraShiftY) << 2 >> 16;
 }
 
 int GamePhysics::method_52()
 {
-    int var1 = motoComponents[1]->xF16 < motoComponents[2]->xF16 ? motoComponents[2]->xF16 : motoComponents[1]->xF16;
-    return field_35 ? levelLoader->method_95(motoComponents[0]->xF16) : levelLoader->method_95(var1);
+    int var1 = renderPose.parts[1].xF16 < renderPose.parts[2].xF16 ? renderPose.parts[2].xF16 : renderPose.parts[1].xF16;
+    return field_35 ? levelLoader->method_95(renderPose.parts[0].xF16) : levelLoader->method_95(var1);
 }
 
-void GamePhysics::method_53()
+void GamePhysics::captureRenderPose(bool snap)
 {
-    // synchronized (field_29) {
-    for (int var2 = 0; var2 < 6; ++var2) {
-        field_29[var2]->motoComponents[5]->xF16 = field_29[var2]->motoComponents[index01]->xF16;
-        field_29[var2]->motoComponents[5]->yF16 = field_29[var2]->motoComponents[index01]->yF16;
-        field_29[var2]->motoComponents[5]->angleF16 = field_29[var2]->motoComponents[index01]->angleF16;
+    previousPose = currentPose;
+    for (size_t i = 0; i < currentPose.parts.size(); ++i) {
+        const auto& part = *field_29[i]->motoComponents[index01];
+        currentPose.parts[i] = {part.xF16, part.yF16, part.angleF16};
     }
+    currentPose.lean = field_37;
 
-    field_29[0]->motoComponents[5]->field_382 = field_29[0]->motoComponents[index01]->field_382;
-    field_29[0]->motoComponents[5]->field_383 = field_29[0]->motoComponents[index01]->field_383;
-    field_29[2]->motoComponents[5]->field_384 = field_29[2]->motoComponents[index01]->field_384;
-    // }
+    // Look-ahead damping advances once per simulation tick, at any display rate.
+    const auto& body = *field_29[0]->motoComponents[index01];
+    auto follow = [&](int shift, int velocity) {
+        if (snap || !isEnableLookAhead) return 0;
+        int offset = (int)((int64_t(velocity) * (int64_t{1} << 32)) / 1572864L >> 16)
+                   + (int)((int64_t)shift * 57344L >> 16);
+        return std::clamp(offset, -field_73, field_73);
+    };
+    currentPose.cameraShiftX = follow(previousPose.cameraShiftX, body.field_382);
+    currentPose.cameraShiftY = follow(previousPose.cameraShiftY, body.field_383);
+    if (snap) previousPose = currentPose;
 }
 
-void GamePhysics::setMotoComponents()
+void GamePhysics::interpolateRenderPose(double fraction)
 {
-    // synchronized (field_29) {
-    for (int i = 0; i < 6; ++i) {
-        motoComponents[i]->xF16 = field_29[i]->motoComponents[5]->xF16;
-        motoComponents[i]->yF16 = field_29[i]->motoComponents[5]->yF16;
-        motoComponents[i]->angleF16 = field_29[i]->motoComponents[5]->angleF16;
+    if (fraction == 1.0) {
+        renderPose = currentPose;
+        return;
     }
-
-    motoComponents[0]->field_382 = field_29[0]->motoComponents[5]->field_382;
-    motoComponents[0]->field_383 = field_29[0]->motoComponents[5]->field_383;
-    motoComponents[2]->field_384 = field_29[2]->motoComponents[5]->field_384;
-    // }
+    auto blend = [fraction](int from, int to) {
+        return static_cast<int>(from + (static_cast<double>(to) - from) * fraction);
+    };
+    for (size_t i = 0; i < renderPose.parts.size(); ++i) {
+        const auto& a = previousPose.parts[i];
+        const auto& b = currentPose.parts[i];
+        // Wheel angles accumulate continuously in a 32-bit counter.
+        auto delta = static_cast<int32_t>(static_cast<uint32_t>(b.angleF16) - a.angleF16);
+        int angle = static_cast<uint32_t>(a.angleF16) + static_cast<int32_t>(delta * fraction);
+        renderPose.parts[i] = {blend(a.xF16, b.xF16), blend(a.yF16, b.yF16), angle};
+    }
+    renderPose.lean = blend(previousPose.lean, currentPose.lean);
+    renderPose.cameraShiftX = blend(previousPose.cameraShiftX, currentPose.cameraShiftX);
+    renderPose.cameraShiftY = blend(previousPose.cameraShiftY, currentPose.cameraShiftY);
 }
 
 void GamePhysics::renderEngine(GameCanvas* gameCanvas, int var2, int var3)
 {
-    int engineAngle4F16 = MathF16::atan2F16(motoComponents[0]->xF16 - motoComponents[3]->xF16, motoComponents[0]->yF16 - motoComponents[3]->yF16);
-    int fenderAngle4F16 = MathF16::atan2F16(motoComponents[0]->xF16 - motoComponents[4]->xF16, motoComponents[0]->yF16 - motoComponents[4]->yF16);
-    int engineXF16 = (motoComponents[0]->xF16 >> 1) + (motoComponents[3]->xF16 >> 1);
-    int engineYF16 = (motoComponents[0]->yF16 >> 1) + (motoComponents[3]->yF16 >> 1);
-    int fenderXF16 = (motoComponents[0]->xF16 >> 1) + (motoComponents[4]->xF16 >> 1);
-    int fenderYF16 = (motoComponents[0]->yF16 >> 1) + (motoComponents[4]->yF16 >> 1);
+    int engineAngle4F16 = MathF16::atan2F16(renderPose.parts[0].xF16 - renderPose.parts[3].xF16, renderPose.parts[0].yF16 - renderPose.parts[3].yF16);
+    int fenderAngle4F16 = MathF16::atan2F16(renderPose.parts[0].xF16 - renderPose.parts[4].xF16, renderPose.parts[0].yF16 - renderPose.parts[4].yF16);
+    int engineXF16 = (renderPose.parts[0].xF16 >> 1) + (renderPose.parts[3].xF16 >> 1);
+    int engineYF16 = (renderPose.parts[0].yF16 >> 1) + (renderPose.parts[3].yF16 >> 1);
+    int fenderXF16 = (renderPose.parts[0].xF16 >> 1) + (renderPose.parts[4].xF16 >> 1);
+    int fenderYF16 = (renderPose.parts[0].yF16 >> 1) + (renderPose.parts[4].yF16 >> 1);
     int var10 = -var3;
     engineXF16 += (int)((int64_t)var10 * 65536L >> 16) - (int)((int64_t)var2 * 32768L >> 16);
     engineYF16 += (int)((int64_t)var2 * 65536L >> 16) - (int)((int64_t)var3 * 32768L >> 16);
@@ -917,7 +910,7 @@ void GamePhysics::renderEngine(GameCanvas* gameCanvas, int var2, int var3)
 void GamePhysics::renderMotoFork(GameCanvas* canvas)
 {
     canvas->setColor(128, 128, 128);
-    canvas->drawLineF16(motoComponents[3]->xF16, motoComponents[3]->yF16, motoComponents[1]->xF16, motoComponents[1]->yF16);
+    canvas->drawLineF16(renderPose.parts[3].xF16, renderPose.parts[3].yF16, renderPose.parts[1].xF16, renderPose.parts[1].yF16);
 }
 
 void GamePhysics::renderWheelTires(GameCanvas* canvas)
@@ -935,9 +928,9 @@ void GamePhysics::renderWheelTires(GameCanvas* canvas)
     }
 
     // back wheel
-    canvas->drawWheelTires(motoComponents[2]->xF16 << 2 >> 16, motoComponents[2]->yF16 << 2 >> 16, backWheelIsThin);
+    canvas->drawWheelTires(renderPose.parts[2].xF16 << 2 >> 16, renderPose.parts[2].yF16 << 2 >> 16, backWheelIsThin);
     // forward wheel
-    canvas->drawWheelTires(motoComponents[1]->xF16 << 2 >> 16, motoComponents[1]->yF16 << 2 >> 16, forwardWheelIsThin);
+    canvas->drawWheelTires(renderPose.parts[1].xF16 << 2 >> 16, renderPose.parts[1].yF16 << 2 >> 16, forwardWheelIsThin);
 }
 
 void GamePhysics::renderWheelSpokes(GameCanvas* gameCanvas)
@@ -947,15 +940,15 @@ void GamePhysics::renderWheelSpokes(GameCanvas* gameCanvas)
     int yyyF16 = (int)((int64_t)var2 * 45875L >> 16);
     gameCanvas->setColor(0, 0, 0);
     if (Micro::isInGameMenu) {
-        gameCanvas->drawCircle(motoComponents[1]->xF16 << 2 >> 16, motoComponents[1]->yF16 << 2 >> 16, (var2 + var2) << 2 >> 16);
-        gameCanvas->drawCircle(motoComponents[1]->xF16 << 2 >> 16, motoComponents[1]->yF16 << 2 >> 16, (xxxF16 + xxxF16) << 2 >> 16);
-        gameCanvas->drawCircle(motoComponents[2]->xF16 << 2 >> 16, motoComponents[2]->yF16 << 2 >> 16, (var2 + var2) << 2 >> 16);
-        gameCanvas->drawCircle(motoComponents[2]->xF16 << 2 >> 16, motoComponents[2]->yF16 << 2 >> 16, (yyyF16 + yyyF16) << 2 >> 16);
+        gameCanvas->drawCircle(renderPose.parts[1].xF16 << 2 >> 16, renderPose.parts[1].yF16 << 2 >> 16, (var2 + var2) << 2 >> 16);
+        gameCanvas->drawCircle(renderPose.parts[1].xF16 << 2 >> 16, renderPose.parts[1].yF16 << 2 >> 16, (xxxF16 + xxxF16) << 2 >> 16);
+        gameCanvas->drawCircle(renderPose.parts[2].xF16 << 2 >> 16, renderPose.parts[2].yF16 << 2 >> 16, (var2 + var2) << 2 >> 16);
+        gameCanvas->drawCircle(renderPose.parts[2].xF16 << 2 >> 16, renderPose.parts[2].yF16 << 2 >> 16, (yyyF16 + yyyF16) << 2 >> 16);
     }
 
     int8_t var6 = 0;
     int angle;
-    int cosF16 = MathF16::cosF16(angle = motoComponents[1]->angleF16);
+    int cosF16 = MathF16::cosF16(angle = renderPose.parts[1].angleF16);
     int sinF16 = MathF16::sinF16(angle);
     int dxF16 = (int)((int64_t)cosF16 * (int64_t)xxxF16 >> 16) + (int)((int64_t)(-sinF16) * (int64_t)var6 >> 16);
     int dyF16 = (int)((int64_t)sinF16 * (int64_t)xxxF16 >> 16) + (int)((int64_t)cosF16 * (int64_t)var6 >> 16);
@@ -967,14 +960,14 @@ void GamePhysics::renderWheelSpokes(GameCanvas* gameCanvas)
     int i;
     for (i = 0; i < 5; ++i) {
         // forward wheel spokes
-        gameCanvas->drawLineF16(motoComponents[1]->xF16, motoComponents[1]->yF16, motoComponents[1]->xF16 + dxF16, motoComponents[1]->yF16 + dyF16);
+        gameCanvas->drawLineF16(renderPose.parts[1].xF16, renderPose.parts[1].yF16, renderPose.parts[1].xF16 + dxF16, renderPose.parts[1].yF16 + dyF16);
         var10 = dxF16;
         dxF16 = (int)((int64_t)cosF16 * (int64_t)dxF16 >> 16) + (int)((int64_t)(-sinF16) * (int64_t)dyF16 >> 16);
         dyF16 = (int)((int64_t)sinF16 * (int64_t)var10 >> 16) + (int)((int64_t)cosF16 * (int64_t)dyF16 >> 16);
     }
 
     var6 = 0;
-    cosF16 = MathF16::cosF16(angle = motoComponents[2]->angleF16);
+    cosF16 = MathF16::cosF16(angle = renderPose.parts[2].angleF16);
     sinF16 = MathF16::sinF16(angle);
     dxF16 = (int)((int64_t)cosF16 * (int64_t)xxxF16 >> 16) + (int)((int64_t)(-sinF16) * (int64_t)var6 >> 16);
     dyF16 = (int)((int64_t)sinF16 * (int64_t)xxxF16 >> 16) + (int)((int64_t)cosF16 * (int64_t)var6 >> 16);
@@ -984,7 +977,7 @@ void GamePhysics::renderWheelSpokes(GameCanvas* gameCanvas)
 
     for (i = 0; i < 5; ++i) {
         // back wheel spokes
-        gameCanvas->drawLineF16(motoComponents[2]->xF16, motoComponents[2]->yF16, motoComponents[2]->xF16 + dxF16, motoComponents[2]->yF16 + dyF16);
+        gameCanvas->drawLineF16(renderPose.parts[2].xF16, renderPose.parts[2].yF16, renderPose.parts[2].xF16 + dxF16, renderPose.parts[2].yF16 + dyF16);
         var10 = dxF16;
         dxF16 = (int)((int64_t)cosF16 * (int64_t)dxF16 >> 16) + (int)((int64_t)(-sinF16) * (int64_t)dyF16 >> 16);
         dyF16 = (int)((int64_t)sinF16 * (int64_t)var10 >> 16) + (int)((int64_t)cosF16 * (int64_t)dyF16 >> 16);
@@ -996,8 +989,8 @@ void GamePhysics::renderWheelSpokes(GameCanvas* gameCanvas)
             gameCanvas->setColor(100, 100, 255);
         }
 
-        gameCanvas->drawCircle(motoComponents[2]->xF16 << 2 >> 16, motoComponents[2]->yF16 << 2 >> 16, 4);
-        gameCanvas->drawCircle(motoComponents[1]->xF16 << 2 >> 16, motoComponents[1]->yF16 << 2 >> 16, 4);
+        gameCanvas->drawCircle(renderPose.parts[2].xF16 << 2 >> 16, renderPose.parts[2].yF16 << 2 >> 16, 4);
+        gameCanvas->drawCircle(renderPose.parts[1].xF16 << 2 >> 16, renderPose.parts[1].yF16 << 2 >> 16, 4);
     }
 }
 
@@ -1005,8 +998,8 @@ void GamePhysics::renderSmth(GameCanvas* gameCanvas, int var2, int var3, int var
 {
     int8_t var6 = 0;
     int var7 = 65536;
-    int var8 = motoComponents[0]->xF16;
-    int var9 = motoComponents[0]->yF16;
+    int var8 = renderPose.parts[0].xF16;
+    int var9 = renderPose.parts[0].yF16;
     int x6F16 = 0;
     int y6F16 = 0;
     int xF16 = 0;
@@ -1025,27 +1018,27 @@ void GamePhysics::renderSmth(GameCanvas* gameCanvas, int var2, int var3, int var
     int y5F16 = 0;
     std::vector<std::vector<int>> var27, var28, var29;
     if (field_46) {
-        if (field_37 < 32768) {
+        if (renderPose.lean < 32768) {
             var28 = hardcodedArr2;
             var29 = hardcodedArr1;
-            var7 = (int)((int64_t)field_37 * 131072L >> 16);
-        } else if (field_37 > 32768) {
+            var7 = (int)((int64_t)renderPose.lean * 131072L >> 16);
+        } else if (renderPose.lean > 32768) {
             var6 = 1;
             var28 = hardcodedArr1;
             var29 = hardcodedArr3;
-            var7 = (int)((int64_t)(field_37 - 32768) * 131072L >> 16);
+            var7 = (int)((int64_t)(renderPose.lean - 32768) * 131072L >> 16);
         } else {
             var27 = hardcodedArr1;
         }
-    } else if (field_37 < 32768) {
+    } else if (renderPose.lean < 32768) {
         var28 = hardcodedArr5;
         var29 = hardcodedArr4;
-        var7 = (int)((int64_t)field_37 * 131072L >> 16);
-    } else if (field_37 > 32768) {
+        var7 = (int)((int64_t)renderPose.lean * 131072L >> 16);
+    } else if (renderPose.lean > 32768) {
         var6 = 1;
         var28 = hardcodedArr4;
         var29 = hardcodedArr6;
-        var7 = (int)((int64_t)(field_37 - 32768) * 131072L >> 16);
+        var7 = (int)((int64_t)(renderPose.lean - 32768) * 131072L >> 16);
     } else {
         var27 = hardcodedArr4;
     }
@@ -1105,7 +1098,7 @@ void GamePhysics::renderSmth(GameCanvas* gameCanvas, int var2, int var3, int var
         gameCanvas->renderBodyPart(x3F16 << 2, y3F16 << 2, x4F16 << 2, y4F16 << 2, 2, var26);
         gameCanvas->renderBodyPart(x4F16 << 2, y4F16 << 2, x5F16 << 2, y5F16 << 2, 0);
         int var30 = MathF16::atan2F16(var2, var3);
-        if (field_37 > 32768) {
+        if (renderPose.lean > 32768) {
             var30 += 20588;
         }
 
@@ -1130,14 +1123,14 @@ void GamePhysics::renderSmth(GameCanvas* gameCanvas, int var2, int var3, int var
 
 void GamePhysics::renderMotoAsLines(GameCanvas* gameCanvas, int var2, int var3, int var4, int var5)
 {
-    int var7 = motoComponents[2]->xF16;
-    int var8 = motoComponents[2]->yF16;
+    int var7 = renderPose.parts[2].xF16;
+    int var8 = renderPose.parts[2].yF16;
     int var9 = var7 + (int)((int64_t)var4 * (int64_t)32768 >> 16);
     int var10 = var8 + (int)((int64_t)var5 * (int64_t)32768 >> 16);
     int var11 = var7 - (int)((int64_t)var4 * (int64_t)32768 >> 16);
     int var12 = var8 - (int)((int64_t)var5 * (int64_t)32768 >> 16);
-    int var13 = motoComponents[0]->xF16 + (int)((int64_t)var2 * 32768L >> 16);
-    int var14 = motoComponents[0]->yF16 + (int)((int64_t)var3 * 32768L >> 16);
+    int var13 = renderPose.parts[0].xF16 + (int)((int64_t)var2 * 32768L >> 16);
+    int var14 = renderPose.parts[0].yF16 + (int)((int64_t)var3 * 32768L >> 16);
     int var15 = var13 - (int)((int64_t)var2 * 131072L >> 16);
     int var16 = var14 - (int)((int64_t)var3 * 131072L >> 16);
     int var17 = var15 + (int)((int64_t)var4 * 65536L >> 16);
@@ -1146,16 +1139,16 @@ void GamePhysics::renderMotoAsLines(GameCanvas* gameCanvas, int var2, int var3, 
     int var20 = var16 + (int)((int64_t)var3 * 49152L >> 16) + (int)((int64_t)var5 * 49152L >> 16);
     int var21 = var15 + (int)((int64_t)var4 * 32768L >> 16);
     int var22 = var16 + (int)((int64_t)var5 * 32768L >> 16);
-    int var23 = motoComponents[1]->xF16;
-    int var24 = motoComponents[1]->yF16;
-    int var25 = motoComponents[4]->xF16 - (int)((int64_t)var2 * 49152L >> 16);
-    int var26 = motoComponents[4]->yF16 - (int)((int64_t)var3 * 49152L >> 16);
+    int var23 = renderPose.parts[1].xF16;
+    int var24 = renderPose.parts[1].yF16;
+    int var25 = renderPose.parts[4].xF16 - (int)((int64_t)var2 * 49152L >> 16);
+    int var26 = renderPose.parts[4].yF16 - (int)((int64_t)var3 * 49152L >> 16);
     int var27 = var25 - (int)((int64_t)var4 * 32768L >> 16);
     int var28 = var26 - (int)((int64_t)var5 * 32768L >> 16);
     int var29 = var25 - (int)((int64_t)var2 * 131072L >> 16) + (int)((int64_t)var4 * 16384L >> 16);
     int var30 = var26 - (int)((int64_t)var3 * 131072L >> 16) + (int)((int64_t)var5 * 16384L >> 16);
-    int var31 = motoComponents[3]->xF16;
-    int var32 = motoComponents[3]->yF16;
+    int var31 = renderPose.parts[3].xF16;
+    int var32 = renderPose.parts[3].yF16;
     int var33 = var31 + (int)((int64_t)var4 * 32768L >> 16);
     int var34 = var32 + (int)((int64_t)var5 * 32768L >> 16);
     int var35 = var31 + (int)((int64_t)var4 * 114688L >> 16) - (int)((int64_t)var2 * 32768L >> 16);
@@ -1185,8 +1178,8 @@ void GamePhysics::renderMotoAsLines(GameCanvas* gameCanvas, int var2, int var3, 
 void GamePhysics::renderGame(GameCanvas* gameCanvas)
 {
     gameCanvas->clearScreenWithWhite();
-    int xxF16 = motoComponents[3]->xF16 - motoComponents[4]->xF16;
-    int yyF16 = motoComponents[3]->yF16 - motoComponents[4]->yF16;
+    int xxF16 = renderPose.parts[3].xF16 - renderPose.parts[4].xF16;
+    int yyF16 = renderPose.parts[3].yF16 - renderPose.parts[4].yF16;
     int maxAbs;
     if ((maxAbs = getSmthLikeMaxAbs(xxF16, yyF16)) != 0) {
         xxF16 = (int)(((int64_t)xxF16 << 32) / (int64_t)maxAbs >> 16);
@@ -1195,9 +1188,9 @@ void GamePhysics::renderGame(GameCanvas* gameCanvas)
 
     int var5 = -yyF16;
     if (field_35) {
-        int var8 = motoComponents[4]->xF16;
+        int var8 = renderPose.parts[4].xF16;
         int var7;
-        if ((var7 = motoComponents[3]->xF16) >= var8) {
+        if ((var7 = renderPose.parts[3].xF16) >= var8) {
             int var9 = var7;
             var7 = var8;
             var8 = var9;
@@ -1207,7 +1200,7 @@ void GamePhysics::renderGame(GameCanvas* gameCanvas)
     }
 
     if (LevelLoader::isEnabledPerspective) {
-        levelLoader->renderLevel3D(gameCanvas, motoComponents[0]->xF16, motoComponents[0]->yF16);
+        levelLoader->renderLevel3D(gameCanvas, renderPose.parts[0].xF16, renderPose.parts[0].yF16);
     }
 
     if (isRenderMotoWithSprites) {
@@ -1225,7 +1218,7 @@ void GamePhysics::renderGame(GameCanvas* gameCanvas)
         gameCanvas->setColor(50, 50, 50);
     }
 
-    gameCanvas->method_142(motoComponents[1]->xF16 << 2 >> 16, motoComponents[1]->yF16 << 2 >> 16, const175_1_half[0] << 2 >> 16, MathF16::atan2F16(xxF16, yyF16));
+    gameCanvas->method_142(renderPose.parts[1].xF16 << 2 >> 16, renderPose.parts[1].yF16 << 2 >> 16, const175_1_half[0] << 2 >> 16, MathF16::atan2F16(xxF16, yyF16));
     if (!field_35) {
         renderMotoFork(gameCanvas);
     }

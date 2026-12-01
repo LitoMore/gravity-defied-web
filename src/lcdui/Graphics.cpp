@@ -10,9 +10,7 @@ Graphics::Graphics(SDL_Renderer* renderer)
 
 void Graphics::drawString(const std::string& s, int x, int y, int anchor)
 {
-    SDL_Surface* surfaceMessage = TTF_RenderText_Blended(font->getTtfFont(), s.c_str(), currentColor);
-    SDL_Texture* message = SDL_CreateTextureFromSurface(renderer, surfaceMessage);
-
+    if (s.empty()) return;
     int width, height;
     if (TTF_SizeText(font->getTtfFont(), s.c_str(), &width, &height) == -1)
         throw std::runtime_error(TTF_GetError());
@@ -21,6 +19,12 @@ void Graphics::drawString(const std::string& s, int x, int y, int anchor)
     y = getAnchorY(y, height, anchor);
     SDL_Rect dstRect { x, y, width, height };
 
+    // Keep anchors and layout in game coordinates, but rasterize glyphs at display density.
+    float scale;
+    SDL_RenderGetScale(renderer, nullptr, &scale);
+    SDL_Surface* surfaceMessage = TTF_RenderText_Blended(font->getTtfFont(scale), s.c_str(), currentColor);
+    if (!surfaceMessage) throw std::runtime_error(TTF_GetError());
+    SDL_Texture* message = SDL_CreateTextureFromSurface(renderer, surfaceMessage);
     SDL_RenderCopy(renderer, message, nullptr, &dstRect);
 
     SDL_FreeSurface(surfaceMessage);
@@ -235,12 +239,11 @@ void Graphics::drawLine(int x1, int y1, int x2, int y2)
 
 void Graphics::drawImage(Image* const image, int x, int y, int anchor)
 {
-    SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, image->getSurface());
+    SDL_Texture* texture = image->getTexture(renderer);
     x = getAnchorX(x, image->getWidth(), anchor);
     y = getAnchorY(y, image->getHeight(), anchor);
     SDL_Rect dstRect { x, y, image->getWidth(), image->getHeight() };
     SDL_RenderCopy(renderer, texture, 0, &dstRect);
-    SDL_DestroyTexture(texture);
 }
 
 int Graphics::getAnchorX(int x, int size, int anchor)

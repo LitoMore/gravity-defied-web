@@ -45,6 +45,7 @@ public:
     void processGameActionDown();
     void processGameActionUp();
     void processGameActionUpd(int var1);
+    void advanceCursorAnimation();
     void render_76(Graphics* graphics);
     void setGameMenu(GameMenu* gameMenu);
     GameMenu* getGameMenu();

@@ -25,6 +25,7 @@ set(SOURCES
     src/utils/Time.cpp
     src/utils/EmbedFileStream.cpp
     src/main.cpp
+    src/FrameClock.cpp
     src/MathF16.cpp
     src/GameCanvas.cpp
     src/GamePhysics.cpp
