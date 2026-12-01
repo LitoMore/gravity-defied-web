@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#242a21" />
+    <title>Track editor · Gravity Defied</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="editor.css" />
+    <script type="module" src="editor.mjs"></script>
+  </head>
+  <body>
+    <nav>
+      <a href="../" class="brand"><span class="brand-mark" aria-hidden="true">↗</span>Gravity Defied</a
+      ><a href="../" class="back">← Back to game</a>
+    </nav>
+    <main>
+      <header class="page-head">
+        <h1>Track editor</h1>
+        <div class="actions">
+          <button id="import">Import</button
+          ><input hidden id="file" type="file" accept=".json,application/json" />
+          <button id="export">Export track ↓</button>
+          <button id="ride" class="primary">▶ &nbsp;Test ride</button>
+        </div>
+      </header>
+      <div class="workspace">
+        <aside class="library">
+          <h2>Track library</h2>
+          <button id="new" class="new">＋ New track</button>
+          <h3>Built-in tracks</h3>
+          <div id="groups" class="segments" aria-label="Difficulty"></div>
+          <div id="courses"></div>
+          <select id="compact-library" aria-label="Built-in track"></select>
+        </aside>
+        <section class="drawing" aria-label="Track workspace">
+          <header class="drawing-head">
+            <h2 id="course-title">Loading…</h2>
+            <span id="point-count"></span>
+          </header>
+          <div class="tools">
+            <div class="toolset" id="modes">
+              <button data-mode="move" aria-pressed="true">Select</button>
+              <button data-mode="add" aria-pressed="false">＋ Point</button>
+              <button data-mode="pan" aria-pressed="false">Pan</button>
+            </div>
+            <div class="history">
+              <button id="undo" title="Undo (Ctrl/⌘ Z)" aria-label="Undo">↶</button
+              ><button id="redo" title="Redo (Ctrl/⌘ Shift Z)" aria-label="Redo">↷</button>
+            </div>
+          </div>
+          <div class="board">
+            <canvas
+              id="terrain"
+              tabindex="0"
+              aria-label="Editable terrain. Select a point to change its coordinates in the inspector."
+            ></canvas>
+            <div class="view-tools">
+              <button id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
+              <button id="fit" title="Fit whole track">Fit</button>
+              <button id="zoom-in" title="Zoom in" aria-label="Zoom in">＋</button>
+            </div>
+          </div>
+          <div class="board-foot">
+            <span class="terrain-key">Terrain</span><span class="spawn-key">Spawn</span
+            ><span class="flag-key">Race flags</span><output id="cursor"></output>
+          </div>
+          <p class="hint" id="hint">Drag a point to reshape the terrain. Scroll to zoom.</p>
+        </section>
+        <aside class="inspector">
+          <h2>Inspector</h2>
+          <section>
+            <h3>Track details</h3>
+            <label>Name<input id="name" maxlength="80" autocomplete="off" /></label>
+            <label
+              >Author<input id="author" maxlength="80" placeholder="Optional" autocomplete="off"
+            /></label>
+          </section>
+          <section>
+            <h3>Race markers</h3>
+            <button class="marker" data-mode="spawn"><i class="spawn-symbol"></i>Place spawn</button>
+            <button class="marker" data-mode="finish"><i class="finish-symbol"></i>Place finish</button>
+          </section>
+          <section>
+            <h3>Terrain point</h3>
+            <select id="point-select" aria-label="Selected terrain point"></select>
+            <div class="coords">
+              <label>X<input id="px" type="number" step="1" /></label
+              ><label>Y<input id="py" type="number" step="1" /></label>
+            </div>
+            <button id="delete">Remove point</button>
+          </section>
+        </aside>
+      </div>
+      <p id="notice" role="status"></p>
+    </main>
+    <dialog id="preview">
+      <div class="preview-head">
+        <h2 id="preview-name">Test ride</h2>
+        <button id="return">← Back to editor</button>
+      </div>
+      <div id="player"></div>
+    </dialog>
+  </body>
+</html>

@@ -22,7 +22,7 @@ jobs:
           c++ -std=c++17 src/tests/test_frame_clock.cpp -o "$RUNNER_TEMP/test-frame-clock"
           "$RUNNER_TEMP/test-frame-clock"
       - name: Test browser controls
-        run: node --test tests/web-input.test.cjs
+        run: node --test tests/*.test.*
       - name: Install Emscripten
         run: |
           git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
@@ -39,6 +39,7 @@ jobs:
         run: |
           mkdir -p site
           cp build-web/index.html build-web/index.js build-web/index.wasm build-web/input.js site/
+          cp -R build-web/editor build-web/levels.mrg site/
           cp LICENSE.md CREDITS.md README.md site/
           git archive --format=tar.gz --prefix=gravity-defied-web/ HEAD > site/source.tar.gz
           python3 - <<'PYTHON'
@@ -64,7 +65,9 @@ jobs:
 
           site = Path("site")
           required = ["index.html", "index.js", "index.wasm", "input.js",
-                      "LICENSE.md", "CREDITS.md", "README.md", "source.tar.gz"]
+                      "LICENSE.md", "CREDITS.md", "README.md", "source.tar.gz", "levels.mrg",
+                      "editor/index.html", "editor/editor.css", "editor/editor.mjs",
+                      "editor/viewport.mjs", "editor/track.mjs"]
           for name in required:
               assert (site / name).is_file() and (site / name).stat().st_size, name
           assert (site / "index.wasm").read_bytes()[:4] == b"\x00asm"

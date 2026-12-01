@@ -84,7 +84,7 @@ void GameLevel::method_184(int var1, int var2, int var3)
 
 void GameLevel::renderShadow(GameCanvas* gameCanvas, int var2, int var3)
 {
-    if (var3 <= pointsCount - 1) {
+    if (var3 < pointsCount - 1) {
         int var4 = field_266 - ((pointPositions[var2][1] + pointPositions[var3 + 1][1]) >> 1) < 0 ? 0 : field_266 - ((pointPositions[var2][1] + pointPositions[var3 + 1][1]) >> 1);
         if (field_266 <= pointPositions[var2][1] || field_266 <= pointPositions[var3 + 1][1]) {
             var4 = var4 < 327680 ? var4 : 327680;

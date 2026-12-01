@@ -113,6 +113,9 @@ if(EMSCRIPTEN)
     configure_file(LICENSE.md LICENSE.md COPYONLY)
     configure_file(CREDITS.md CREDITS.md COPYONLY)
     configure_file(web/input.js input.js COPYONLY)
+    foreach(file index.html editor.css editor.mjs viewport.mjs track.mjs)
+        configure_file(web/editor/${file} editor/${file} COPYONLY)
+    endforeach()
 elseif(WIN32)
     target_link_options(GravityDefied PRIVATE -static -mwindows)
     target_link_libraries(GravityDefied 
@@ -129,4 +132,4 @@ else()
 endif()
 
 # Copy assets to the build directory
-file(COPY assets/levels.mrg DESTINATION ${CMAKE_BINARY_DIR})
+configure_file(assets/levels.mrg levels.mrg COPYONLY)

@@ -10,6 +10,7 @@ class LevelLoader;
 
 class Micro {
 private:
+    bool testRide = false;
     bool advanceRaceTick();
     int64_t goLoadingStep();
     void destroyApp(bool var1);

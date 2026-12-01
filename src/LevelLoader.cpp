@@ -213,7 +213,7 @@ void LevelLoader::method_100(int var1, int var2, int var3)
         while (field_133 > 0 && var1 < gameLevel->pointPositions[--field_133][0]) {
         }
     } else {
-        while (field_133 < gameLevel->pointsCount && var1 > gameLevel->pointPositions[++field_133][0]) {
+        while (field_133 < gameLevel->pointsCount - 1 && var1 > gameLevel->pointPositions[++field_133][0]) {
         }
 
         if (field_133 > 0) {

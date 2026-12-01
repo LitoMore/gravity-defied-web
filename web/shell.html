@@ -12,7 +12,11 @@
     main { width: min(100% - 24px, 800px); margin: 24px auto; }
     header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
     h1 { font-size: clamp(24px, 5vw, 36px); margin: 0; letter-spacing: -.04em; }
-    header span { color: #b3c99f; font-size: 13px; }
+    header a { color: #b5ec78; }
+    .test-ride main { width: min(100%, 720px); margin: 0 auto; }
+    .test-ride header, .test-ride footer, .test-ride main > p:not(#status) { display: none; }
+    .test-ride #status { margin: 0 0 4px; font-size: 12px; }
+    .test-ride .controls { margin: 8px; }
     #status { min-height: 24px; color: #b3c99f; }
     canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; background: white; border-radius: 8px; touch-action: none; }
     canvas:focus-visible, button:focus-visible { outline: 3px solid #b5ec78; outline-offset: 3px; }
@@ -29,7 +33,7 @@
 </head>
 <body>
   <main>
-    <header><h1>Gravity Defied</h1><span>MOTOTRIAL / 2004</span></header>
+    <header><h1>Gravity Defied</h1><a href="editor/index.html">Track editor ↗</a></header>
     <p id="status" role="status">Downloading game…</p>
     <canvas id="canvas" width="640" height="480" tabindex="0" aria-label="Gravity Defied game. Use arrow keys or QWE, ASD, ZXC. S or Enter to select, Escape for the menu."></canvas>
     <div class="controls" aria-label="Game controls">
@@ -61,6 +65,11 @@
       printErr: function (text) { console.error(text); if (text.startsWith('Exception:')) statusElement.textContent = text; },
       onExit: function () { statusElement.textContent = 'Game closed. Reload to play again.'; }
     };
+    if (location.search === '?test-ride' && window.frameElement?.editorTrack) {
+      Module.editorTrack = window.frameElement.editorTrack;
+      Module.arguments = ['/editor.mrg', '--test-ride'];
+      document.body.classList.add('test-ride');
+    }
     document.addEventListener('visibilitychange', function () {
       Module.frameClockInterrupted = true;
     });

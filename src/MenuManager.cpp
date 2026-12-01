@@ -801,15 +801,20 @@ void MenuManager::showAlert(std::string title, std::string alertText, Image* ima
     // (new Thread(this)).start();
 }
 
+void MenuManager::startSelectedTrack()
+{
+    micro->gamePhysics->disableGenerateInputAI();
+    micro->levelLoader->method_88(settingStringLevel->getCurrentOptionPos(), settingsStringTrack->getCurrentOptionPos());
+    micro->gamePhysics->setMotoLeague(settingsStringLeague->getCurrentOptionPos());
+    field_357 = true;
+    micro->menuToGame();
+}
+
 void MenuManager::processMenu(IGameMenuElement* menuElement)
 {
     if (menuElement == taskStart) {
         if (settingStringLevel->getCurrentOptionPos() <= settingStringLevel->getMaxAvailableOptionPos() && settingsStringTrack->getCurrentOptionPos() <= settingsStringTrack->getMaxAvailableOptionPos() && settingsStringLeague->getCurrentOptionPos() <= settingsStringLeague->getMaxAvailableOptionPos()) {
-            micro->gamePhysics->disableGenerateInputAI();
-            micro->levelLoader->method_88(settingStringLevel->getCurrentOptionPos(), settingsStringTrack->getCurrentOptionPos());
-            micro->gamePhysics->setMotoLeague(settingsStringLeague->getCurrentOptionPos());
-            field_357 = true;
-            micro->menuToGame();
+            startSelectedTrack();
         } else {
             showAlert("GDTR", "Complete more tracks to unlock this track/league combo.", nullptr);
         }

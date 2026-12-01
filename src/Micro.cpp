@@ -94,7 +94,7 @@ int64_t Micro::goLoadingStep()
 
 void Micro::init()
 {
-    int64_t timeToLoading = 3000L;
+    int64_t timeToLoading = testRide ? 0 : 3000L;
     // Thread.yield();
     gameCanvas = new GameCanvas(this);
     gameCanvas->requestRepaint(1);
@@ -111,7 +111,7 @@ void Micro::init()
 
     gameCanvas->requestRepaint(2);
 
-    for (timeToLoading = 3000L; timeToLoading > 0L; timeToLoading -= deltaTimeMs) {
+    for (timeToLoading = testRide ? 0 : 3000L; timeToLoading > 0L; timeToLoading -= deltaTimeMs) {
         deltaTimeMs = goLoadingStep();
     }
 
@@ -156,6 +156,9 @@ void Micro::startApp(int argc, char** argv)
         }
 
         this->mrgFilePath = argv1;
+#ifdef __EMSCRIPTEN__
+        testRide = argc == 3 && std::string(argv[2]) == "--test-ride";
+#endif
     }
 
     RecordStore::setRecordStoreDir(argv[0]);
@@ -177,7 +180,11 @@ void Micro::run()
 
     gameCanvas->setCommandListener(gameCanvas);
     restart(false);
-    menuManager->method_201(0);
+    if (testRide) {
+        menuManager->startSelectedTrack();
+    } else {
+        menuManager->method_201(0);
+    }
     if (menuManager->method_196()) restart(true);
 
     FrameClock clock;

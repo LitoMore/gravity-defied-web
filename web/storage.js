@@ -2,6 +2,10 @@
 Module.preRun = Module.preRun || [];
 Module.preRun.push(function () {
   FS.mkdir('/saves');
+  if (Module.editorTrack) {
+    FS.writeFile('/editor.mrg', Module.editorTrack);
+    return; // Test rides use only this instance's in-memory saves.
+  }
   FS.mount(IDBFS, { autoPersist: true }, '/saves');
   addRunDependency('restore-saves');
   FS.syncfs(true, function (error) {

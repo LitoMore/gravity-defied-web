@@ -140,6 +140,7 @@ public:
 
     MenuManager(Micro* var1);
     void initPart(int var1);
+    void startSelectedTrack();
     int frameRate() const;
     int getCurrentLevel();
     int getCurrentTrack();

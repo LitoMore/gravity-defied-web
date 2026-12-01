@@ -23,6 +23,22 @@ screen refresh rate. You can change this from the pause menu. The browser saves
 your choice with the other game settings. All modes use the same fixed physics
 updates and race timing.
 
+## Track editor
+
+Open **Track editor** from the game page. Choose any of the 30 built-in tracks
+as a starting point or select **New track**. Drag terrain points, add or remove
+points, and place the bike spawn and finish flag. The inspector also supports
+exact point coordinates. The **Fit**, zoom and pan controls change the view.
+
+**Test ride** opens the edited course in the WebAssembly game. **Back to editor**
+returns to the draft. Test rides use temporary saves. The editor keeps the
+current draft in the browser and supports undo and redo during the session.
+
+**Export track** downloads one versioned `.gdtrack.json` file containing the
+name, author, spawn, finish and terrain points. Share the file directly or
+commit it to a community track repository. **Import** opens it for editing
+and riding. Coordinates are integer terrain units with Y increasing upwards.
+
 ## Controls
 
 | Key | Action |
